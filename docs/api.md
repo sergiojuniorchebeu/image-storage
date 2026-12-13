@@ -1,4 +1,4 @@
-# Guide API — Stockage d'images & PDF
+# Guide API — module Storage
 
 Cette API vous permet d'envoyer une image ou un PDF depuis votre app et de
 recevoir en retour une URL publique, directement utilisable (par exemple
@@ -6,8 +6,8 @@ comme `Image.network(url)` en Flutter).
 
 ## 1. Récupérer votre clé API
 
-1. Créez un compte sur `/register`.
-2. Dans votre dashboard, cliquez sur **Générer ma clé API**.
+1. Créez un compte sur `/register` : un projet gratuit est créé pour vous.
+2. Dans votre dashboard, cliquez sur **Générer ma clé API** pour ce projet.
 3. Copiez la clé immédiatement : elle ne sera **plus jamais réaffichée**. Si
    vous la perdez, régénérez-en une nouvelle depuis le dashboard (l'ancienne
    sera désactivée).
@@ -29,7 +29,7 @@ Authorization: Bearer VOTRE_CLE_API
 
 | Limite                          | Valeur par défaut |
 | -------------------------------- | ------------------ |
-| Espace de stockage par étudiant | 15 Mo (gratuit, ajustable par l'admin) |
+| Espace de stockage par projet gratuit | 5 Mo |
 | Taille max par image             | 5 Mo |
 | Taille max par PDF                | 10 Mo |
 | Formats acceptés                  | JPEG, PNG, WEBP, PDF |
@@ -88,7 +88,7 @@ Future<String> uploadFile(String apiKey, File file) async {
     "mime_type": "image/jpeg",
     "type": "image",
     "size": 184320,
-    "url": "https://votre-domaine.test/storage/uploads/7/c3a1e6f0....jpg",
+    "url": "https://votre-domaine.test/storage/uploads/uuid-du-projet/c3a1e6f0....jpg",
     "created_at": "2026-09-14T12:00:00.000000Z"
   }
 }
@@ -117,8 +117,8 @@ curl -X DELETE https://votre-domaine.test/api/v1/files/42 \
   -H "Authorization: Bearer VOTRE_CLE_API"
 ```
 
-Renvoie `204 No Content` en cas de succès. `403` si le fichier ne vous
-appartient pas.
+Renvoie `204 No Content` en cas de succès. `404` si le fichier n'appartient
+pas à votre projet.
 
 ## 7. Erreurs courantes
 
@@ -129,7 +129,7 @@ appartient pas.
 | 422  | Fichier trop volumineux pour son type | `Fichier trop volumineux pour le type "image". Taille maximale : 5 Mo.` |
 | 422  | Quota de stockage dépassé             | `Quota de stockage dépassé. Il vous reste 12.4 Mo disponibles.` |
 | 429  | Trop de requêtes                      | Attendez avant de réessayer (limite : 30/min)              |
-| 403  | Action sur un fichier qui n'est pas le vôtre | —                                                    |
+| 404  | Fichier absent ou hors de votre projet       | —                                                    |
 
 ## 8. Client Dart complet
 

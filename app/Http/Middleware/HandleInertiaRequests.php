@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\ProjectContext;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -41,11 +42,30 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'project' => fn () => $this->ownsProject($request)
+                ? app(ProjectContext::class)->current($request)?->only(['uuid', 'name', 'slug', 'plan'])
+                : null,
+            'projects' => fn () => $this->ownsProject($request)
+                ? $request->user()->projects()->oldest()->get(['uuid', 'name', 'slug', 'plan'])
+                : [],
+            'enabledServices' => fn () => $this->ownsProject($request) && ($project = app(ProjectContext::class)->current($request)) !== null
+                ? $project->services()->whereNotNull('enabled_at')->pluck('service')
+                : [],
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
                 'api_token' => fn () => $request->session()->get('api_token'),
+                'public_api_key' => fn () => $request->session()->get('public_api_key'),
+                'database_query' => fn () => $request->session()->get('database_query'),
+                'revealed_secret' => fn () => $request->session()->get('revealed_secret'),
+                'function_test' => fn () => $request->session()->get('function_test'),
+                'new_server_key' => fn () => $request->session()->get('new_server_key'),
             ],
         ];
+    }
+
+    private function ownsProject(Request $request): bool
+    {
+        return $request->user() !== null && ! $request->user()->isAdmin();
     }
 }

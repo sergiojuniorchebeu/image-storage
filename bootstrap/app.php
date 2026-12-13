@@ -1,7 +1,13 @@
 <?php
 
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureAuthProviderIsEnabled;
+use App\Http\Middleware\EnsureProjectAccess;
+use App\Http\Middleware\EnsureProjectApiKey;
+use App\Http\Middleware\EnsureProjectServiceIsEnabled;
+use App\Http\Middleware\EnsureUserHasProject;
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Http\Middleware\HandleApiPreflight;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -22,9 +28,17 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
+        // CORS for the public API is decided per project (EnsureProjectApiKey).
+        $middleware->prepend(HandleApiPreflight::class);
+
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
             'active' => EnsureAccountIsActive::class,
+            'project.api-key' => EnsureProjectApiKey::class,
+            'service' => EnsureProjectServiceIsEnabled::class,
+            'project.ready' => EnsureUserHasProject::class,
+            'auth.provider' => EnsureAuthProviderIsEnabled::class,
+            'project.access' => EnsureProjectAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

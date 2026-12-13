@@ -31,6 +31,6 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
 
-        return to_route('dashboard');
+        return to_route('projects.index')->with('success', 'Compte créé. Créez votre premier projet pour commencer.');
     }
 }

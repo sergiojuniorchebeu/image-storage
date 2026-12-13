@@ -1,43 +1,48 @@
 import { cn } from '@/lib/utils';
-import { forwardRef, type InputHTMLAttributes } from 'react';
+import { forwardRef, type InputHTMLAttributes, type ReactNode } from 'react';
 
 type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
     label?: string;
     error?: string;
     hint?: string;
+    trailing?: ReactNode;
 };
 
+export const inputClasses =
+    'h-10 w-full rounded-lg border border-line-strong bg-surface-2 px-3 text-sm text-fg placeholder:text-fg-subtle outline-none transition-[border-color,box-shadow] duration-150 focus:border-fg-subtle focus:ring-3 focus:ring-fg/5';
+
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
-    function TextField({ label, error, hint, className, id, ...props }, ref) {
+    function TextField(
+        { label, error, hint, trailing, className, id, ...props },
+        ref,
+    ) {
         const inputId = id ?? props.name;
 
         return (
             <div className="flex flex-col gap-1.5">
-                {label && (
-                    <label
-                        htmlFor={inputId}
-                        className="px-1 text-sm font-medium text-ink"
-                    >
-                        {label}
-                    </label>
+                {(label || trailing) && (
+                    <div className="flex items-center justify-between">
+                        {label && (
+                            <label htmlFor={inputId} className="text-[13px] font-medium text-fg-muted">
+                                {label}
+                            </label>
+                        )}
+                        {trailing}
+                    </div>
                 )}
                 <input
                     ref={ref}
                     id={inputId}
+                    aria-invalid={!!error}
                     className={cn(
-                        'h-12 w-full rounded-field bg-surface-2 px-4 text-[15px] text-ink placeholder:text-ink-soft/70',
-                        'outline-none transition-shadow duration-150 focus:ring-2 focus:ring-primary/40',
-                        error && 'ring-2 ring-danger/50',
+                        inputClasses,
+                        error && 'border-danger/60 focus:border-danger focus:ring-danger/20',
                         className,
                     )}
                     {...props}
                 />
-                {hint && !error && (
-                    <p className="px-1 text-xs text-ink-soft">{hint}</p>
-                )}
-                {error && (
-                    <p className="px-1 text-xs text-danger-ink">{error}</p>
-                )}
+                {hint && !error && <p className="text-xs text-fg-subtle">{hint}</p>}
+                {error && <p className="text-xs text-danger">{error}</p>}
             </div>
         );
     },

@@ -23,6 +23,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property int $storage_quota_mb
  * @property bool $is_suspended
  * @property string|null $remember_token
+ * @property int|null $last_project_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -53,6 +54,14 @@ class User extends Authenticatable
     public function files(): HasMany
     {
         return $this->hasMany(File::class);
+    }
+
+    /**
+     * @return HasMany<Project, $this>
+     */
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class);
     }
 
     public function isAdmin(): bool

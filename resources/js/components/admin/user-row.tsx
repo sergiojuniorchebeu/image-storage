@@ -1,17 +1,36 @@
+import {
+    ChevronRightIcon,
+    ExternalLinkIcon,
+    KeyIcon,
+    PauseIcon,
+    RefreshIcon,
+    TrashIcon,
+} from '@/components/icons';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/dialog';
 import { ProgressBar } from '@/components/ui/progress-bar';
-import { formatBytes } from '@/lib/format';
+import { formatBytes, formatDate, percentOf } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { AdminUser } from '@/types/models';
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 
+type Pending =
+    | { kind: 'revoke' }
+    | { kind: 'suspend' }
+    | { kind: 'file'; id: number; name: string }
+    | null;
+
 export function UserRow({ user }: { user: AdminUser }) {
     const [expanded, setExpanded] = useState(false);
     const [quota, setQuota] = useState(user.storage_quota_mb);
+    const [pending, setPending] = useState<Pending>(null);
 
-    const quotaBytes = user.storage_quota_mb * 1024 * 1024;
-    const percent = quotaBytes > 0 ? (user.used_bytes / quotaBytes) * 100 : 0;
+    const percent = percentOf(
+        user.used_bytes,
+        user.storage_quota_mb * 1024 * 1024,
+    );
 
     const saveQuota = () => {
         router.patch(
@@ -21,128 +40,230 @@ export function UserRow({ user }: { user: AdminUser }) {
         );
     };
 
-    const revoke = () => {
-        if (!confirm(`Révoquer la clé API de ${user.name} ?`)) return;
-        router.post(`/admin/users/${user.id}/revoke-token`, {}, { preserveScroll: true });
+    const confirm = () => {
+        if (!pending) return;
+        const options = {
+            preserveScroll: true,
+            onFinish: () => setPending(null),
+        };
+
+        if (pending.kind === 'revoke')
+            router.post(`/admin/users/${user.id}/revoke-token`, {}, options);
+        if (pending.kind === 'suspend')
+            router.post(`/admin/users/${user.id}/toggle-suspend`, {}, options);
+        if (pending.kind === 'file')
+            router.delete(`/admin/files/${pending.id}`, options);
     };
 
-    const toggleSuspend = () => {
-        const question = user.is_suspended
-            ? `Réactiver le compte de ${user.name} ?`
-            : `Suspendre le compte de ${user.name} ? Sa clé API sera révoquée.`;
-        if (!confirm(question)) return;
-        router.post(`/admin/users/${user.id}/toggle-suspend`, {}, { preserveScroll: true });
-    };
-
-    const removeFile = (fileId: number) => {
-        if (!confirm('Supprimer ce fichier ?')) return;
-        router.delete(`/admin/files/${fileId}`, { preserveScroll: true });
-    };
+    const dialog = {
+        revoke: {
+            title: 'Révoquer la clé API ?',
+            description: `Les applications de ${user.name} ne pourront plus appeler l’API.`,
+            label: 'Révoquer',
+        },
+        suspend: user.is_suspended
+            ? {
+                  title: 'Réactiver ce compte ?',
+                  description: `${user.name} pourra à nouveau se connecter.`,
+                  label: 'Réactiver',
+              }
+            : {
+                  title: 'Suspendre ce compte ?',
+                  description: `${user.name} ne pourra plus se connecter et sa clé API sera révoquée.`,
+                  label: 'Suspendre',
+              },
+        file: {
+            title: 'Supprimer ce fichier ?',
+            description:
+                pending?.kind === 'file'
+                    ? `« ${pending.name} » sera supprimé définitivement.`
+                    : '',
+            label: 'Supprimer',
+        },
+    }[pending?.kind ?? 'revoke'];
 
     return (
-        <div className="border-b border-line py-4 last:border-0">
-            <div className="flex flex-col gap-4 sm:grid sm:grid-cols-12 sm:items-center sm:gap-4">
-                <div className="sm:col-span-3">
-                    <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-medium text-ink">
-                            {user.name}
-                        </p>
-                        {user.is_suspended && <Badge tone="danger">Suspendu</Badge>}
-                    </div>
-                    <p className="truncate text-xs text-ink-soft">{user.email}</p>
-                </div>
-
-                <div className="sm:col-span-3">
-                    <ProgressBar
-                        value={percent}
-                        tone={percent >= 90 ? 'danger' : 'primary'}
-                    />
-                    <p className="mt-1 text-xs text-ink-soft">
-                        {formatBytes(user.used_bytes)} / {user.storage_quota_mb} Mo ·{' '}
-                        {user.files_count} fichier(s)
+        <>
+            <tr
+                className={cn(
+                    'border-line border-b transition-colors',
+                    expanded ? 'bg-surface-2/40' : 'hover:bg-surface-2/40',
+                )}
+            >
+                <td className="px-4 py-3">
+                    <button
+                        type="button"
+                        onClick={() => setExpanded((v) => !v)}
+                        className="flex items-center gap-3 text-left"
+                    >
+                        <ChevronRightIcon
+                            size={14}
+                            className={cn(
+                                'text-fg-subtle shrink-0 transition-transform',
+                                expanded && 'rotate-90',
+                            )}
+                        />
+                        <span className="bg-surface-3 text-fg-muted flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
+                            {user.name.charAt(0).toUpperCase()}
+                        </span>
+                        <span className="min-w-0">
+                            <span className="flex items-center gap-2">
+                                <span className="text-fg truncate font-medium">
+                                    {user.name}
+                                </span>
+                                {user.role === 'admin' && (
+                                    <Badge tone="brand">Admin</Badge>
+                                )}
+                            </span>
+                            <span className="text-fg-subtle block truncate text-xs">
+                                {user.email}
+                            </span>
+                        </span>
+                    </button>
+                </td>
+                <td className="px-4 py-3">
+                    <Badge tone={user.is_suspended ? 'danger' : 'success'} dot>
+                        {user.is_suspended ? 'Suspendu' : 'Actif'}
+                    </Badge>
+                </td>
+                <td className="w-56 px-4 py-3">
+                    <ProgressBar value={percent} />
+                    <p className="text-fg-subtle mt-1.5 text-xs tabular-nums">
+                        {formatBytes(user.used_bytes)} · {user.files_count}{' '}
+                        fichier(s)
                     </p>
-                </div>
-
-                <div className="flex items-center gap-2 sm:col-span-2">
-                    <input
-                        type="number"
-                        min={1}
-                        value={quota}
-                        onChange={(e) => setQuota(Number(e.target.value))}
-                        className="h-9 w-20 rounded-field bg-surface-2 px-2 text-sm text-ink outline-none focus:ring-2 focus:ring-primary/40"
-                    />
-                    <span className="text-xs text-ink-soft">Mo</span>
-                    {quota !== user.storage_quota_mb && (
-                        <Button size="sm" variant="secondary" onClick={saveQuota}>
-                            OK
-                        </Button>
-                    )}
-                </div>
-
-                <div className="sm:col-span-2">
-                    {user.has_api_token ? (
-                        <Badge tone="mint">Clé active</Badge>
-                    ) : (
-                        <Badge tone="neutral">Sans clé</Badge>
-                    )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 sm:col-span-2 sm:justify-end">
-                    <Button size="sm" variant="ghost" onClick={() => setExpanded((v) => !v)}>
-                        {expanded ? 'Masquer' : 'Fichiers'}
-                    </Button>
-                    {user.has_api_token && (
-                        <Button size="sm" variant="secondary" onClick={revoke}>
-                            Révoquer
-                        </Button>
-                    )}
-                    {user.role !== 'admin' && (
+                </td>
+                <td className="px-4 py-3">
+                    <div className="flex items-center gap-1.5">
+                        <input
+                            type="number"
+                            min={1}
+                            value={quota}
+                            onChange={(e) => setQuota(Number(e.target.value))}
+                            className="border-line-strong bg-surface-2 text-fg focus:border-brand h-7 w-16 rounded-md border px-2 text-xs outline-none"
+                        />
+                        <span className="text-fg-subtle text-xs">Mo</span>
+                        {quota !== user.storage_quota_mb && (
+                            <Button size="xs" onClick={saveQuota}>
+                                OK
+                            </Button>
+                        )}
+                    </div>
+                </td>
+                <td className="px-4 py-3">
+                    <Badge tone={user.has_api_token ? 'success' : 'neutral'}>
+                        {user.has_api_token ? 'Clé active' : 'Aucune'}
+                    </Badge>
+                </td>
+                <td className="text-fg-muted px-4 py-3 text-xs">
+                    {formatDate(user.created_at)}
+                </td>
+                <td className="px-4 py-3 text-right">
+                    <div className="flex justify-end gap-1">
                         <Button
-                            size="sm"
-                            variant={user.is_suspended ? 'secondary' : 'danger'}
-                            onClick={toggleSuspend}
+                            variant="ghost"
+                            size="icon"
+                            title="Révoquer la clé API"
+                            disabled={!user.has_api_token}
+                            onClick={() => setPending({ kind: 'revoke' })}
                         >
-                            {user.is_suspended ? 'Réactiver' : 'Suspendre'}
+                            <KeyIcon size={14} />
                         </Button>
-                    )}
-                </div>
-            </div>
-
+                        {user.role !== 'admin' && (
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                title={
+                                    user.is_suspended
+                                        ? 'Réactiver le compte'
+                                        : 'Suspendre le compte'
+                                }
+                                className={cn(
+                                    !user.is_suspended &&
+                                        'hover:bg-danger-soft hover:text-danger',
+                                )}
+                                onClick={() => setPending({ kind: 'suspend' })}
+                            >
+                                {user.is_suspended ? (
+                                    <RefreshIcon size={14} />
+                                ) : (
+                                    <PauseIcon size={14} />
+                                )}
+                            </Button>
+                        )}
+                    </div>
+                </td>
+            </tr>
             {expanded && (
-                <div className="mt-4 rounded-lg bg-surface-2 p-4">
-                    {user.files.length === 0 ? (
-                        <p className="text-xs text-ink-soft">Aucun fichier.</p>
-                    ) : (
-                        <ul className="flex flex-col gap-2">
-                            {user.files.map((file) => (
-                                <li
-                                    key={file.id}
-                                    className="flex flex-wrap items-center justify-between gap-2 text-xs"
-                                >
-                                    <a
-                                        href={file.url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="min-w-0 flex-1 truncate text-primary-ink"
+                <tr className="border-line bg-surface-2/40 border-b">
+                    <td colSpan={7} className="px-4 pt-0 pb-4">
+                        {user.files.length === 0 ? (
+                            <p className="border-line-strong text-fg-subtle rounded-lg border border-dashed px-4 py-4 text-center text-xs">
+                                Aucun fichier.
+                            </p>
+                        ) : (
+                            <ul className="divide-line border-line bg-surface divide-y overflow-hidden rounded-lg border">
+                                {user.files.map((file) => (
+                                    <li
+                                        key={file.id}
+                                        className="flex items-center gap-3 px-3 py-2 text-xs"
                                     >
-                                        {file.original_name}
-                                    </a>
-                                    <span className="shrink-0 text-ink-soft">
-                                        {formatBytes(file.size)}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={() => removeFile(file.id)}
-                                        className="shrink-0 font-medium text-danger-ink"
-                                    >
-                                        Supprimer
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
+                                        <Badge tone="neutral">
+                                            {file.type === 'image'
+                                                ? 'IMG'
+                                                : 'PDF'}
+                                        </Badge>
+                                        <a
+                                            href={file.url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="text-fg hover:text-brand-ink flex min-w-0 flex-1 items-center gap-1.5 truncate"
+                                        >
+                                            <span className="truncate">
+                                                {file.original_name}
+                                            </span>
+                                            <ExternalLinkIcon
+                                                size={12}
+                                                className="text-fg-subtle shrink-0"
+                                            />
+                                        </a>
+                                        <span className="text-fg-subtle shrink-0 tabular-nums">
+                                            {formatBytes(file.size)}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setPending({
+                                                    kind: 'file',
+                                                    id: file.id,
+                                                    name: file.original_name,
+                                                })
+                                            }
+                                            className="text-fg-subtle hover:bg-danger-soft hover:text-danger flex h-6 w-6 shrink-0 items-center justify-center rounded"
+                                            title="Supprimer"
+                                        >
+                                            <TrashIcon size={13} />
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </td>
+                </tr>
             )}
-        </div>
+            <ConfirmDialog
+                open={pending !== null}
+                onClose={() => setPending(null)}
+                onConfirm={confirm}
+                title={dialog.title}
+                description={dialog.description}
+                confirmLabel={dialog.label}
+                variant={
+                    pending?.kind === 'suspend' && user.is_suspended
+                        ? 'primary'
+                        : 'danger'
+                }
+            />
+        </>
     );
 }

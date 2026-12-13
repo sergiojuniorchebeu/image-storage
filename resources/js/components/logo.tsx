@@ -1,38 +1,39 @@
 import { cn } from '@/lib/utils';
 
+export function LogoMark({ className }: { className?: string }) {
+    return (
+        <span
+            className={cn(
+                'bg-brand relative flex h-7 w-7 items-center justify-center rounded-lg',
+                className,
+            )}
+        >
+            <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+            >
+                <path
+                    d="M6 4h6.5a7.5 7.5 0 0 1 0 15H6V4Z"
+                    stroke="var(--brand-fg)"
+                    strokeWidth="2.6"
+                    strokeLinejoin="round"
+                />
+                <circle cx="12" cy="11.5" r="2" fill="var(--brand-fg)" />
+            </svg>
+        </span>
+    );
+}
+
 export function Logo({ className }: { className?: string }) {
     return (
-        <div className={cn('flex items-center gap-2', className)}>
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-soft text-primary-ink">
-                <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                >
-                    <rect
-                        x="3"
-                        y="5"
-                        width="18"
-                        height="14"
-                        rx="3"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                    />
-                    <circle cx="8.5" cy="10" r="1.5" fill="currentColor" />
-                    <path
-                        d="M5 16.5L9 12.5L12.5 16L16 12.5L19 15.5"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                    />
-                </svg>
+        <span className={cn('flex items-center gap-2.5', className)}>
+            <LogoMark />
+            <span className="text-fg text-[15px] font-semibold tracking-tight">
+                Cloudbase
             </span>
-            <span className="text-[15px] font-semibold text-ink">
-                StockImg
-            </span>
-        </div>
+        </span>
     );
 }

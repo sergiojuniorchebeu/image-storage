@@ -11,7 +11,7 @@ return [
     | megabytes. Admins can override this per user from the dashboard.
     |
     */
-    'default_quota_mb' => (int) env('UPLOADS_DEFAULT_QUOTA_MB', 15),
+    'default_quota_mb' => (int) env('UPLOADS_DEFAULT_QUOTA_MB', 5),
 
     /*
     |--------------------------------------------------------------------------

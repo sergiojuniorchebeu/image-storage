@@ -25,7 +25,8 @@ class AuthenticatedSessionController extends Controller
 
         $user = $request->user();
 
-        return to_route($user?->isAdmin() ? 'admin.index' : 'dashboard');
+        return to_route($user?->isAdmin() ? 'admin.index' : 'projects.index')
+            ->with('success', 'Bon retour, '.strtok((string) $user?->name, ' ').' !');
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -35,6 +36,6 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return to_route('home');
+        return to_route('home')->with('success', 'Vous êtes déconnecté.');
     }
 }

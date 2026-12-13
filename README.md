@@ -1,12 +1,16 @@
-# StockImg — Stockage d'images & PDF pour étudiants
+# Cloudbase — le BaaS des développeurs qui démarrent
 
-Service pédagogique simple : chaque étudiant crée un compte, récupère une clé
-API, et peut envoyer des images ou des PDF pour recevoir une URL publique en
-retour — sans avoir à configurer Firebase Storage ou un bucket S3.
+Premier module d'un Backend as a Service destiné aux petits développeurs.
+Chaque développeur possède un projet, une clé API secrète et un espace de
+stockage pour envoyer des images ou des PDF et recevoir une URL publique.
+
+Cloudbase rassemble Storage, Database et Auth OTP derrière une API simple. Le
+guide d’intégration Flutter et Laravel/PHP est disponible dans
+[`docs/integrations.md`](docs/integrations.md).
 
 ## Stack
 
-- **Backend** : Laravel 13, Inertia (rendu server-driven), Sanctum (clés API)
+- **Backend** : Laravel 13, Inertia (rendu server-driven), SQLite
 - **Frontend** : React 19 + TypeScript, Tailwind CSS v4
 - **Base de données** : SQLite en local (`database/database.sqlite`)
 - **Stockage fichiers** : disque `public` (local) par défaut, remplaçable par S3/R2 en production
@@ -37,23 +41,32 @@ php artisan serve
 
 ## Architecture
 
-### Rôles et quotas
+### Projets et quotas
 
-- Chaque utilisateur a un `role` (`student` ou `admin`) et un
-  `storage_quota_mb` (15 Mo par défaut à l'inscription, gratuit).
+- Chaque développeur reçoit automatiquement un projet gratuit à son
+  inscription, avec un quota de stockage de **5 Mo**.
+- Chaque fichier et chaque clé API sont rattachés à ce projet, et non au
+  compte personnel du développeur.
 - Le quota est vérifié à chaque upload dans `App\Services\FileUploadService`.
-- Un admin peut ajuster le quota de n'importe quel étudiant depuis `/admin`.
+- Les clés API sont stockées sous forme de hash et ne sont affichées qu'une
+  seule fois à leur création.
 
 ### Deux façons d'uploader
 
-1. **Dashboard web** (`/dashboard`, session Laravel) — l'étudiant glisse ses
+1. **Dashboard web** (`/dashboard`, session Laravel) — le développeur glisse ses
    fichiers directement dans le navigateur.
-2. **API publique** (`/api/v1/files`, clé Sanctum) — c'est celle que les
-   étudiants utilisent depuis leurs propres apps (Flutter, web, etc.). Voir
-   [`docs/api.md`](docs/api.md), le guide destiné aux étudiants.
+2. **API publique** (`/api/v1/files`, clé secrète du projet) — c'est celle que
+   les développeurs utilisent depuis leurs propres apps (Flutter, web, etc.).
+   Voir [`docs/api.md`](docs/api.md).
 
 Les deux passent par le même `FileUploadService`, donc les règles (types
 acceptés, taille max, quota) sont appliquées de façon identique.
+
+### Base de données par projet
+
+Le module Database fournit une base privée par projet gratuit. À la création,
+le développeur choisit `sqlite` (relationnel) ou `collections` (documents JSON
+par API). Consultez [`docs/database-api.md`](docs/database-api.md).
 
 ### Configuration des limites
 
@@ -61,7 +74,7 @@ Tout se règle dans `config/uploads.php` / les variables `.env` :
 
 ```
 UPLOADS_DISK=public
-UPLOADS_DEFAULT_QUOTA_MB=15
+UPLOADS_DEFAULT_QUOTA_MB=5
 UPLOADS_MAX_IMAGE_KB=5120
 UPLOADS_MAX_PDF_KB=10240
 UPLOADS_RATE_LIMIT_PER_MINUTE=30
@@ -75,16 +88,16 @@ Types acceptés : `image/jpeg`, `image/png`, `image/webp`, `application/pdf`.
 | ------------------------------ | --------------- | ------------------------------------- |
 | `GET /`                        | publique        | Landing page                          |
 | `GET/POST /login`, `/register` | invité          | Authentification                      |
-| `GET /dashboard`                | session         | Espace étudiant                       |
+| `GET /dashboard`                | session         | Espace développeur                    |
 | `POST /dashboard/files`         | session         | Upload (dashboard)                    |
 | `DELETE /dashboard/files/{id}`  | session         | Suppression (dashboard)               |
 | `POST /dashboard/token`         | session         | Génère/régénère la clé API            |
-| `GET /admin`                    | session + admin | Liste des étudiants et de leur usage  |
+| `GET /admin`                    | session + admin | Liste des comptes et de leur usage    |
 | `PATCH /admin/users/{id}`       | session + admin | Modifie le quota d'un étudiant        |
 | `POST /admin/users/{id}/revoke-token` | session + admin | Révoque la clé API d'un étudiant |
-| `POST /api/v1/files`            | clé API         | Upload (utilisé par les apps étudiantes) |
-| `GET /api/v1/files`             | clé API         | Liste des fichiers de l'utilisateur   |
-| `DELETE /api/v1/files/{id}`     | clé API         | Suppression                           |
+| `POST /api/v1/files`            | clé projet      | Upload pour le projet                 |
+| `GET /api/v1/files`             | clé projet      | Liste des fichiers du projet          |
+| `DELETE /api/v1/files/{id}`     | clé projet      | Suppression                           |
 
 ### Design system
 

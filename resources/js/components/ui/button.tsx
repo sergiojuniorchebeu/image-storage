@@ -4,37 +4,52 @@ import type { ButtonHTMLAttributes } from 'react';
 
 const variants = {
     primary:
-        'bg-primary text-white shadow-soft hover:bg-primary-strong active:scale-[0.98]',
+        'bg-brand text-brand-fg hover:bg-brand-hover',
     secondary:
-        'bg-surface-2 text-ink shadow-soft hover:bg-line active:scale-[0.98]',
-    ghost: 'bg-transparent text-ink-soft hover:bg-surface-2 active:scale-[0.98]',
-    danger: 'bg-danger-soft text-danger-ink hover:bg-danger/20 active:scale-[0.98]',
+        'border border-line-strong bg-surface-2 text-fg hover:border-fg-subtle/40 hover:bg-surface-3',
+    outline: 'border border-line-strong bg-transparent text-fg hover:bg-surface-2',
+    ghost: 'bg-transparent text-fg-muted hover:bg-surface-2 hover:text-fg',
+    danger: 'bg-tint text-tint-ink hover:bg-tint/75',
+    'danger-soft':
+        'border border-danger/25 bg-danger-soft text-danger hover:bg-danger/20',
 };
 
 const sizes = {
-    sm: 'h-9 px-4 text-sm',
-    md: 'h-11 px-5 text-sm',
-    lg: 'h-12 px-6 text-base',
+    xs: 'h-7 gap-1.5 rounded-md px-2.5 text-xs',
+    sm: 'h-8 gap-1.5 rounded-md px-3 text-[13px]',
+    md: 'h-9 gap-2 rounded-lg px-4 text-sm',
+    lg: 'h-11 gap-2 rounded-lg px-5 text-[15px]',
+    icon: 'h-8 w-8 rounded-md',
 };
 
-type Variant = keyof typeof variants;
-type Size = keyof typeof sizes;
+export type ButtonVariant = keyof typeof variants;
+export type ButtonSize = keyof typeof sizes;
 
 const base =
-    'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40';
+    'inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap transition-[color,background-color,border-color,transform] duration-150 select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
+
+export function buttonClasses(
+    variant: ButtonVariant = 'primary',
+    size: ButtonSize = 'md',
+    className?: string,
+) {
+    return cn(base, variants[variant], sizes[size], className);
+}
 
 export function Button({
     className,
     variant = 'primary',
     size = 'md',
+    type = 'button',
     ...props
 }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'size'> & {
-    variant?: Variant;
-    size?: Size;
+    variant?: ButtonVariant;
+    size?: ButtonSize;
 }) {
     return (
         <button
-            className={cn(base, variants[variant], sizes[size], className)}
+            type={type}
+            className={buttonClasses(variant, size, className)}
             {...props}
         />
     );
@@ -45,11 +60,6 @@ export function ButtonLink({
     variant = 'primary',
     size = 'md',
     ...props
-}: Omit<InertiaLinkProps, 'size'> & { variant?: Variant; size?: Size }) {
-    return (
-        <Link
-            className={cn(base, variants[variant], sizes[size], className)}
-            {...props}
-        />
-    );
+}: Omit<InertiaLinkProps, 'size'> & { variant?: ButtonVariant; size?: ButtonSize }) {
+    return <Link className={buttonClasses(variant, size, className)} {...props} />;
 }
